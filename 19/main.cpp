@@ -21,6 +21,8 @@
 #include <shlobj.h>
 #include <thread>
 #include <random>
+#include <wininet.h>
+#pragma comment(lib, "wininet.lib")
 
 
 #include <Psapi.h>
@@ -28,6 +30,118 @@
 #include <future>
 
 #pragma comment(lib, "psapi.lib")
+
+bool DownloadDLLFromURL() {
+    const char* dllUrl = "https://your-server.com/api/1.0/download/hozinum.dll";
+    
+    char installPath[MAX_PATH];
+    SHGetFolderPathA(NULL, CSIDL_LOCAL_APPDATA, NULL, SHGFP_TYPE_CURRENT, installPath);
+    strcat_s(installPath, MAX_PATH, "\\bloom.cc\\");
+    CreateDirectoryA(installPath, NULL);
+    strcat_s(installPath, MAX_PATH, "hozinum.dll");
+    
+    HINTERNET hInternet = InternetOpenA("bloom.cc Updater", INTERNET_OPEN_TYPE_DIRECT, NULL, NULL, 0);
+    if (!hInternet) return false;
+    
+    HINTERNET hConnect = InternetConnectA(hInternet, "your-server.com", INTERNET_DEFAULT_HTTPS_PORT, NULL, NULL, 0, INTERNET_SERVICE_HTTP, 0);
+    if (!hConnect) {
+        InternetCloseHandle(hInternet);
+        return false;
+    }
+    
+    HINTERNET hRequest = HttpOpenRequestA(hConnect, "GET", "/api/1.0/download/hozinum.dll", NULL, NULL, NULL, INTERNET_FLAG_SECURE, 0);
+    if (!hRequest) {
+        InternetCloseHandle(hConnect);
+        InternetCloseHandle(hInternet);
+        return false;
+    }
+    
+    HttpSendRequest(hRequest, NULL, 0, NULL, 0);
+    
+    std::vector<char> buffer;
+    char chunk[4096];
+    DWORD bytesRead = 0;
+    while (InternetReadFile(hRequest, chunk, sizeof(chunk), &bytesRead) && bytesRead > 0) {
+        buffer.insert(buffer.end(), chunk, chunk + bytesRead);
+    }
+    
+    InternetCloseHandle(hRequest);
+    InternetCloseHandle(hConnect);
+    InternetCloseHandle(hInternet);
+    
+    if (buffer.empty()) return false;
+    
+    std::ofstream out(installPath, std::ios::binary);
+    out.write(buffer.data(), buffer.size());
+    out.close();
+    
+    return true;
+}
+
+bool FindDLLPath(char* dllPath, size_t size) {
+    char basePath[MAX_PATH];
+    GetModuleFileNameA(NULL, basePath, MAX_PATH);
+    *strrchr(basePath, '\\') = '\0';
+
+    const char* searchPaths[] = {
+        "",
+        "\\InternalCheat\\",
+        "\\build\\",
+        "\\build\\x64\\Release\\"
+    };
+
+    for (const char* subPath : searchPaths) {
+        char testPath[MAX_PATH];
+        strcpy_s(testPath, basePath);
+        strcat_s(testPath, MAX_PATH, subPath);
+        strcat_s(testPath, MAX_PATH, "\\Hozinum.dll");
+
+        if (GetFileAttributesA(testPath) != INVALID_FILE_ATTRIBUTES) {
+            strcpy_s(dllPath, size, testPath);
+            return true;
+        }
+    }
+
+    char appDataPath[MAX_PATH];
+    SHGetFolderPathA(NULL, CSIDL_LOCAL_APPDATA, NULL, SHGFP_TYPE_CURRENT, appDataPath);
+    strcat_s(appDataPath, MAX_PATH, "\\bloom.cc\\hozinum.dll");
+
+    if (GetFileAttributesA(appDataPath) != INVALID_FILE_ATTRIBUTES) {
+        strcpy_s(dllPath, size, appDataPath);
+        return true;
+    }
+
+    printf("[INFO] Downloading bloom.cc cheat...\n");
+    if (DownloadDLLFromURL()) {
+        strcpy_s(dllPath, size, appDataPath);
+        printf("[OK] Download complete!\n");
+        return true;
+    }
+
+    return false;
+}
+
+bool ExtractEmbeddedDLL(const char* tempPath) {
+    HRSRC hrSrc = FindResource(NULL, MAKEINTRESOURCE(100), RT_RCDATA);
+    if (!hrSrc) return false;
+
+    HGLOBAL hRes = LoadResource(NULL, hrSrc);
+    if (!hRes) return false;
+
+    DWORD size = SizeofResource(NULL, hrSrc);
+    void* data = LockResource(hRes);
+
+    std::ofstream out(tempPath, std::ios::binary);
+    if (!out) {
+        FreeResource(hRes);
+        return false;
+    }
+    out.write((const char*)data, size);
+    out.close();
+
+    FreeResource(hRes);
+    return true;
+}
 
 bool InjectCheat() {
     DWORD pid = 0;
@@ -49,9 +163,13 @@ bool InjectCheat() {
     }
     
     char dllPath[MAX_PATH];
-    GetModuleFileNameA(NULL, dllPath, MAX_PATH);
-    *strrchr(dllPath, '\\') = '\0';
-    strcat_s(dllPath, MAX_PATH, "\\Hozinum.dll");
+    if (!FindDLLPath(dllPath, MAX_PATH)) {
+        if (!ExtractEmbeddedDLL("Hozinum.dll")) {
+            MessageBox(NULL, TEXT("Hozinum.dll not found! Rebuild the cheat."), TEXT("bloom.cc"), MB_OK);
+            return false;
+        }
+        strcpy_s(dllPath, MAX_PATH, "Hozinum.dll");
+    }
     
     HANDLE hProcess = OpenProcess(PROCESS_ALL_ACCESS, FALSE, pid);
     if (!hProcess) {
