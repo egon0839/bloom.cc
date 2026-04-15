@@ -1,8 +1,6 @@
 #include "Includes.h"
 #include "Render.h"
 
-IDirect3DDevice9* g_pDevice = nullptr;
-
 static bool s_menuOpen = true;
 static HWND s_gameHwnd = nullptr;
 static WNDPROC s_originalWndProc = nullptr;

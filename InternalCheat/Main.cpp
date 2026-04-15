@@ -5,12 +5,15 @@
 #include "Globals.h"
 #include "Render.h"
 #include "Menu.h"
-#include "Aimbot.cpp"
-#include "ESP.cpp"
-#include "Triggerbot.cpp"
-#include "Misc.cpp"
+#include "Aimbot.h"
+#include "ESP.h"
+#include "Triggerbot.h"
+#include "Misc.h"
 
 IDirect3DDevice9* g_pDevice = nullptr;
+uintptr_t g_pClient = 0;
+uintptr_t g_pEngine = 0;
+uintptr_t g_pShaderAPI = 0;
 HMODULE g_hModule = nullptr;
 bool g_bUnload = false;
 

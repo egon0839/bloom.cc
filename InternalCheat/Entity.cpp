@@ -2,6 +2,7 @@
 #include "Offsets.h"
 #include "Memory.h"
 #include "Entity.h"
+#include "Globals.h"
 
 bool Entity::IsValid() {
     return m_address != 0 && m_health > 0 && m_team > 0 && !m_dormant;
